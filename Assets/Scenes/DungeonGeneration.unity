@@ -252,7 +252,8 @@ MonoBehaviour:
       height: 0
   rooms: []
   doneRooms: []
-  minimumRoomSize: 10
+  minimumRoomSize: 9
+  maximumRooms: 25
 --- !u!4 &852895211
 Transform:
   m_ObjectHideFlags: 0

@@ -34,6 +34,7 @@ public class DungeonGenerator : MonoBehaviour
     private bool splitHorizontally;
 
     public int minimumRoomSize;
+    public int maximumRooms;
 
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -133,7 +134,7 @@ public class DungeonGenerator : MonoBehaviour
 
     IEnumerator GenerateDungeon()
     {
-        while (rooms.Count > 0)
+        while (rooms.Count > 0 && doneRooms.Count + rooms.Count < maximumRooms)
         {
             SplitRoom();
             yield return new WaitForSeconds(0.1f);
