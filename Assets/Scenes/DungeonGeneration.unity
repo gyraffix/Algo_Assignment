@@ -205,7 +205,7 @@ Transform:
   m_GameObject: {fileID: 756108820}
   serializedVersion: 2
   m_LocalRotation: {x: -0.36198497, y: -0.20269012, z: 0.08092436, w: -0.9062753}
-  m_LocalPosition: {x: 6.994478, y: 48.054523, z: -27.139189}
+  m_LocalPosition: {x: 21.2, y: 48.1, z: -33.8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -253,7 +253,7 @@ MonoBehaviour:
   rooms: []
   doneRooms: []
   minimumRoomSize: 9
-  maximumRooms: 25
+  maximumRooms: 50
 --- !u!4 &852895211
 Transform:
   m_ObjectHideFlags: 0

@@ -3,17 +3,20 @@ using System;
 using System.Collections.Generic;
 using System.Collections;
 using UnityEngine;
+using static DungeonGenerator;
 
 public class DungeonGenerator : MonoBehaviour
 {
-    [Serializable] public class Room
+    public class Room
     {
         public int width;
         public int height;
         public int posX;
         public int posY;
         public RectInt roomRect;
-    
+        public List<Door> doors;
+        public List<Room> connectedRooms;
+
         public Room(int pWidth, int pHeight, int pPosX, int pPosY)
         {
             width = pWidth;
@@ -23,11 +26,32 @@ public class DungeonGenerator : MonoBehaviour
             posY = pPosY;
 
             roomRect = new RectInt(pPosX, pPosY, pWidth, pHeight);
+            doors = new List<Door>();     
+            connectedRooms = new List<Room>();
+        }
+    }
+
+    public class Door
+    {
+        public int posX;
+        public int posY;
+        public Room roomA;
+        public Room roomB;
+        public RectInt doorRect;
+
+        public Door(int posX, int posY, Room roomA, Room roomB)
+        {
+            this.posX = posX;
+            this.posY = posY;
+            this.roomA = roomA;
+            this.roomB = roomB;
+
+            doorRect = new RectInt(posX,posY,1,1);
         }
     }
     
-    
     public Room startRoom;
+    public Room currentRoom;
     public List<Room> rooms = new List<Room>();
     public List<Room> doneRooms = new List<Room>();
 
@@ -36,31 +60,31 @@ public class DungeonGenerator : MonoBehaviour
     public int minimumRoomSize;
     public int maximumRooms;
 
+    private List<Door> doors = new List<Door>();
+
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         startRoom = new Room(100, 50, 0, 0);        
         rooms.Add(startRoom);
+
+        StopAllCoroutines();
+        StartCoroutine(GenerateDungeon());
     }
-    public void CheckRooms(Room roomA, Room roomB)
+
+    // This method checks if the given room is able to be split, putting it in the list for done rooms if not.
+    public void CheckRoom(Room room)
     {
-        if (roomA.width >= minimumRoomSize * 2 || roomA.height >= minimumRoomSize * 2)
+        if (room.width >= minimumRoomSize * 2 || room.height >= minimumRoomSize * 2)
         {
-            rooms.Add(roomA);
+            rooms.Add(room);
         }
         else
         {
-            doneRooms.Add(roomA);
+            doneRooms.Add(room);
         }
-        if (roomB.width >= minimumRoomSize * 2 || roomB.height >= minimumRoomSize * 2)
-        {
-            rooms.Add(roomB);
-        }
-        else
-        {
-            doneRooms.Add(roomB);
-        }
+
     }
     public void BifurcateVertical(Room room)
     {
@@ -69,8 +93,9 @@ public class DungeonGenerator : MonoBehaviour
         Room roomA = new Room(splitPoint + 1, room.height, room.posX, room.posY);
         Room roomB = new Room(room.width - splitPoint, room.height, room.posX + splitPoint, room.posY);
 
-        CheckRooms(roomA, roomB);
-        
+        CheckRoom(roomA);
+        CheckRoom(roomB);
+
         rooms.Remove(room);
 
     }
@@ -81,7 +106,8 @@ public class DungeonGenerator : MonoBehaviour
         Room roomA = new Room(room.width, splitPoint + 1, room.posX, room.posY);
         Room roomB = new Room(room.width, room.height - splitPoint, room.posX, room.posY + splitPoint);
 
-        CheckRooms(roomA, roomB);
+        CheckRoom(roomA);
+        CheckRoom(roomB);
 
         rooms.Remove(room);
 
@@ -119,28 +145,155 @@ public class DungeonGenerator : MonoBehaviour
 
     }
 
-    // Update is called once per frame
-    void Update()
+
+
+    public void CreateDoors(Room roomA)
     {
-        DrawRooms();
-
-
-        if (Input.GetKeyDown(KeyCode.Space))
+        foreach (Room roomB in doneRooms)
         {
-            StartCoroutine(GenerateDungeon());    
+            // Only Continues if rooms actually intersect.
+            
+            if (!AlgorithmsUtils.Intersects(roomA.roomRect, roomB.roomRect) || roomA == roomB)
+            {
+                continue;
+            }
+
+            // Only Continues if the rooms aren't already connected by door
+
+            if (roomB.connectedRooms.Contains(roomA))
+            {
+                continue;
+            }
+
+            RectInt intersect = AlgorithmsUtils.Intersect(roomA.roomRect, roomB.roomRect);
+            
+            // Checks if a door fits in between the rooms
+
+            if (intersect.height * intersect.width <= 3)
+            {
+                continue;
+            }
+            
+
+            Door newDoor;
+
+            //Determines whether a door should be placed along a room's x or y axis
+
+            if (intersect.width > intersect.height)
+            {
+                newDoor = new Door(
+                UnityEngine.Random.Range(intersect.x+1,intersect.x+intersect.width-2),
+                intersect.y,
+                roomA,
+                roomB);
+            }
+            else
+            {
+                newDoor = new Door(
+                intersect.x,
+                UnityEngine.Random.Range(intersect.y + 1, intersect.y + intersect.height - 2),
+                roomA,
+                roomB);
+            }
+
+            //Adds relevant information to lists
+            roomA.doors.Add(newDoor);
+            roomB.doors.Add(newDoor);
+            doors.Add(newDoor);
+            roomA.connectedRooms.Add(roomB);
+            roomB.connectedRooms.Add(roomA);
+
+
+            /* 
+             * This is code i wrote before i found out about AlgorithmsUtils.Intersect()
+             * Oops...
+             * 
+            if (roomB.posX == roomA.posX + roomA.width - 1)
+            {
+                newDoor = new Door(
+                    roomB.posX,
+                    UnityEngine.Random.Range((int)MathF.Max(roomA.posY, roomB.posY), (int)MathF.Min(roomA.posY + roomA.height, roomB.posY + roomB.height)),
+                    roomA,
+                    roomB);
+
+                roomA.doors.Add(newDoor);
+                roomB.doors.Add(newDoor);
+                doors.Add(newDoor);
+                roomA.connectedRooms.Add(roomB);
+                roomB.connectedRooms.Add(roomA);
+            }
+            else if (roomB.posX + roomB.width - 1 == roomA.posX)
+            {
+                newDoor = new Door(
+                    roomA.posX,
+                    UnityEngine.Random.Range((int)MathF.Max(roomA.posY, roomB.posY), (int)MathF.Min(roomA.posY + roomA.height, roomB.posY + roomB.height)),
+                    roomA,
+                    roomB);
+
+                roomA.doors.Add(newDoor);
+                roomB.doors.Add(newDoor);
+                doors.Add(newDoor);
+                roomA.connectedRooms.Add(roomB);
+                roomB.connectedRooms.Add(roomA);
+            }
+            else if (roomB.posY == roomA.posY + roomA.height - 1)
+            {
+                newDoor = new Door(UnityEngine.Random.Range((int)MathF.Max(roomA.posX, roomB.posX), (int)MathF.Min(roomA.posX + roomA.width, roomB.posX + roomB.width)),
+                    roomB.posY,
+                    roomA,
+                    roomB);
+
+                roomA.doors.Add(newDoor);
+                roomB.doors.Add(newDoor);
+                doors.Add(newDoor);
+                roomA.connectedRooms.Add(roomB);
+                roomB.connectedRooms.Add(roomA);
+            }
+            else
+            {
+                newDoor = new Door(UnityEngine.Random.Range((int)MathF.Max(roomA.posX, roomB.posX), (int)MathF.Min(roomA.posX + roomA.width, roomB.posX + roomB.width)),
+                    roomA.posY,
+                    roomA,
+                    roomB);
+
+                roomA.doors.Add(newDoor);
+                roomB.doors.Add(newDoor);
+                doors.Add(newDoor);
+                roomA.connectedRooms.Add(roomB);
+                roomB.connectedRooms.Add(roomA);
+            }
+            */
         }
 
     }
 
+    // Update is called once per frame
+    void Update()
+    {
+        DrawRooms();
+    }
+
     IEnumerator GenerateDungeon()
     {
+        yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
         while (rooms.Count > 0 && doneRooms.Count + rooms.Count < maximumRooms)
         {
             SplitRoom();
             yield return new WaitForSeconds(0.1f);
         }
-        
-        Debug.Log("all rooms done");
+
+        Debug.Log("Room Splitting Done");
+
+        yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
+
+        foreach (Room roomA in doneRooms)
+        {
+            currentRoom = roomA;
+            CreateDoors(roomA);
+            yield return new WaitForSeconds(0.1f);
+        }
+
+        Debug.Log("Creating Doors Done");
     }
 
     public void DrawRooms()
@@ -153,5 +306,11 @@ public class DungeonGenerator : MonoBehaviour
         {
             AlgorithmsUtils.DebugRectInt(room.roomRect, color: Color.blue);
         }
+        foreach(Door door in doors)
+        {
+            AlgorithmsUtils.DebugRectInt(door.doorRect, color: Color.cyan);
+        }
+        if (currentRoom != null)
+        AlgorithmsUtils.DebugRectInt(currentRoom.roomRect, color: Color.red);
     }
 }
