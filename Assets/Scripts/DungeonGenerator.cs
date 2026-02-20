@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Collections;
 using UnityEngine;
 using static DungeonGenerator;
+using NaughtyAttributes;
 
 public class DungeonGenerator : MonoBehaviour
 {
@@ -59,7 +60,9 @@ public class DungeonGenerator : MonoBehaviour
             doorRect = new RectInt(posX, posY, width, height);
         }
     }
-    
+
+    public Vector2Int StartingRoomSize;
+
     public Room startRoom;
     public Room currentRoom;
     public List<Room> rooms = new List<Room>();
@@ -76,7 +79,7 @@ public class DungeonGenerator : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        startRoom = new Room(100, 50, 0, 0);        
+        startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);        
         rooms.Add(startRoom);
 
         StopAllCoroutines();
@@ -156,6 +159,18 @@ public class DungeonGenerator : MonoBehaviour
     }
 
 
+    [Button(enabledMode: EButtonEnableMode.Playmode)]
+    public void RemakeDungeon()
+    {
+        StopAllCoroutines();
+        doors.Clear();
+        doneRooms.Clear();
+        rooms.Clear();
+        currentRoom = null;
+        startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
+        rooms.Add(startRoom);
+        StartCoroutine(GenerateDungeon());
+    }
 
     public void CreateDoors(Room roomA)
     {
@@ -179,7 +194,7 @@ public class DungeonGenerator : MonoBehaviour
             int intersectArea = intersect.height * intersect.width;
             // Checks if a door fits in between the rooms
 
-            if (intersectArea <= 3)
+            if (intersectArea < 3)
             {
                 continue;
             }
@@ -308,6 +323,14 @@ public class DungeonGenerator : MonoBehaviour
         {
             SplitRoom();
             yield return new WaitForSeconds(0.1f);
+        }
+        if (rooms.Count > 0)
+        {
+            foreach (Room room in rooms)
+            {
+                doneRooms.Add(room);
+            }
+            rooms.Clear();
         }
 
         Debug.Log("Room Splitting Done");
