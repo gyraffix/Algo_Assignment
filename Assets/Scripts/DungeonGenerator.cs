@@ -48,6 +48,16 @@ public class DungeonGenerator : MonoBehaviour
 
             doorRect = new RectInt(posX,posY,1,1);
         }
+
+        public Door(int posX, int posY, int width, int height, Room roomA, Room roomB)
+        {
+            this.posX = posX;
+            this.posY = posY;
+            this.roomA = roomA;
+            this.roomB = roomB;
+
+            doorRect = new RectInt(posX, posY, width, height);
+        }
     }
     
     public Room startRoom;
@@ -61,7 +71,7 @@ public class DungeonGenerator : MonoBehaviour
     public int maximumRooms;
 
     private List<Door> doors = new List<Door>();
-
+    public bool randomDoorSizes;
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
@@ -166,35 +176,53 @@ public class DungeonGenerator : MonoBehaviour
             }
 
             RectInt intersect = AlgorithmsUtils.Intersect(roomA.roomRect, roomB.roomRect);
-            
+            int intersectArea = intersect.height * intersect.width;
             // Checks if a door fits in between the rooms
 
-            if (intersect.height * intersect.width <= 3)
+            if (intersectArea <= 3)
             {
                 continue;
             }
+
+            int doorSize = 1;
+            Door newDoor;
             
 
-            Door newDoor;
-
             //Determines whether a door should be placed along a room's x or y axis
-
+            
             if (intersect.width > intersect.height)
             {
+                int doorStart = UnityEngine.Random.Range(intersect.x + 1, intersect.x + intersect.width - 2);
+                if (randomDoorSizes)
+                {
+                    doorSize = UnityEngine.Random.Range(1, intersectArea - (doorStart-intersect.x) - 1);
+                }
+
                 newDoor = new Door(
-                UnityEngine.Random.Range(intersect.x+1,intersect.x+intersect.width-2),
+                doorStart,
                 intersect.y,
+                doorSize,
+                1,
                 roomA,
                 roomB);
             }
             else
             {
+                int doorStart = UnityEngine.Random.Range(intersect.y + 1, intersect.y + intersect.height - 2);
+                if (randomDoorSizes)
+                {
+                    doorSize = UnityEngine.Random.Range(1, intersectArea - (doorStart-intersect.y) - 1);
+                }
+
                 newDoor = new Door(
                 intersect.x,
-                UnityEngine.Random.Range(intersect.y + 1, intersect.y + intersect.height - 2),
+                doorStart,
+                1,
+                doorSize,
                 roomA,
                 roomB);
             }
+
 
             //Adds relevant information to lists
             roomA.doors.Add(newDoor);
