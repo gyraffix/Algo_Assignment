@@ -62,9 +62,10 @@ public class DungeonGenerator : MonoBehaviour
     }
 
     public Vector2Int StartingRoomSize;
-
     public Room startRoom;
-    public Room currentRoom;
+    private RectInt startRoomWalls;
+
+    private Room currentRoom;
     public List<Room> rooms = new List<Room>();
     public List<Room> doneRooms = new List<Room>();
 
@@ -79,7 +80,8 @@ public class DungeonGenerator : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);        
+        startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
+        startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
         rooms.Add(startRoom);
 
         StopAllCoroutines();
@@ -168,6 +170,7 @@ public class DungeonGenerator : MonoBehaviour
         rooms.Clear();
         currentRoom = null;
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
+        startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
         rooms.Add(startRoom);
         StartCoroutine(GenerateDungeon());
     }
@@ -363,5 +366,6 @@ public class DungeonGenerator : MonoBehaviour
         }
         if (currentRoom != null)
         AlgorithmsUtils.DebugRectInt(currentRoom.roomRect, color: Color.red);
+        AlgorithmsUtils.DebugRectInt(startRoomWalls, color: Color.blue);
     }
 }
