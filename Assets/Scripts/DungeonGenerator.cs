@@ -54,6 +54,7 @@ public class Graph<T>
 
 public class DungeonGenerator : MonoBehaviour
 {
+    #region Room and Door Definitions
     public class Room
     {
         public int width;
@@ -106,6 +107,9 @@ public class DungeonGenerator : MonoBehaviour
             doorRect = new RectInt(posX, posY, width, height);
         }
     }
+    #endregion
+
+    #region Variables
 
     public Vector2Int StartingRoomSize;
     public Room startRoom;
@@ -125,7 +129,9 @@ public class DungeonGenerator : MonoBehaviour
 
     private Graph<RectInt> dungeonGraph;
     private bool graphComplete;
+    #endregion
 
+    #region Start and Restart
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -138,6 +144,24 @@ public class DungeonGenerator : MonoBehaviour
         StartCoroutine(GenerateDungeon());
     }
 
+    [Button(enabledMode: EButtonEnableMode.Playmode)]
+    public void RemakeDungeon()
+    {
+        StopAllCoroutines();
+        doors.Clear();
+        doneRooms.Clear();
+        rooms.Clear();
+        currentRoom = null;
+        startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
+        startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
+        rooms.Add(startRoom);
+        dungeonGraph = new();
+        graphComplete = false;
+        StartCoroutine(GenerateDungeon());
+    }
+    #endregion
+
+    #region Room Splitting
     // This method checks if the given room is able to be split, putting it in the list for done rooms if not.
     public void CheckRoom(Room room)
     {
@@ -209,24 +233,9 @@ public class DungeonGenerator : MonoBehaviour
 
 
     }
+    #endregion
 
-
-    [Button(enabledMode: EButtonEnableMode.Playmode)]
-    public void RemakeDungeon()
-    {
-        StopAllCoroutines();
-        doors.Clear();
-        doneRooms.Clear();
-        rooms.Clear();
-        currentRoom = null;
-        startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
-        startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
-        rooms.Add(startRoom);
-        dungeonGraph = new();
-        graphComplete = false;
-        StartCoroutine(GenerateDungeon());
-    }
-
+    #region Door Creation
     public void CreateDoors(Room roomA)
     {
         foreach (Room roomB in doneRooms)
@@ -364,32 +373,40 @@ public class DungeonGenerator : MonoBehaviour
         }
 
     }
+    #endregion
 
-    public void GenerateGraph()
+    #region Graph Generation
+    public IEnumerator GenerateGraph()
     {
         foreach (var door in doors)
         {
             dungeonGraph.AddNode(door.doorRect);
+            
         }
         foreach (var room in doneRooms)
         {
+            currentRoom = room;
             dungeonGraph.AddNode(room.roomRect);
             foreach (var connection in room.doors)
             {
                 dungeonGraph.AddEdge(room.roomRect,connection.doorRect);
+                yield return new WaitForSeconds(0.02f);
             }
+            yield return new WaitForSeconds(0.04f);
         }
-
+        currentRoom = null;
     }
+
+    #endregion
+
 
     // Update is called once per frame
     void Update()
     {
         DrawRooms();
-        if (graphComplete)
         DrawGraph();
     }
-
+    
     IEnumerator GenerateDungeon()
     {
         yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
@@ -417,13 +434,14 @@ public class DungeonGenerator : MonoBehaviour
             CreateDoors(roomA);
             yield return new WaitForSeconds(0.1f);
         }
-
+        currentRoom = null;
         Debug.Log("Creating Doors Done");
 
-        GenerateGraph();
-        graphComplete = true;
+        yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
+        StartCoroutine(GenerateGraph());
     }
 
+    #region Drawing
     public void DrawRooms()
     {
         foreach (Room room in rooms)
@@ -452,4 +470,5 @@ public class DungeonGenerator : MonoBehaviour
             }
         }
     }
+    #endregion
 }
