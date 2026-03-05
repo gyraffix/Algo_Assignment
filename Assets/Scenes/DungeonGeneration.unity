@@ -240,20 +240,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 34c4837cf53e4dd4fb40a315286c089e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  startRoom:
-    width: 0
-    height: 0
-    posX: 0
-    posY: 0
-    roomRect:
-      x: 0
-      y: 0
-      width: 0
-      height: 0
-  rooms: []
-  doneRooms: []
+  StartingRoomSize: {x: 100, y: 50}
   minimumRoomSize: 9
   maximumRooms: 50
+  randomDoorSizes: 0
 --- !u!4 &852895211
 Transform:
   m_ObjectHideFlags: 0

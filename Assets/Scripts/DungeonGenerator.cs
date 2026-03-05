@@ -5,6 +5,52 @@ using System.Collections;
 using UnityEngine;
 using static DungeonGenerator;
 using NaughtyAttributes;
+using TMPro;
+
+public class Graph<T>
+{
+    public Dictionary<T, List<T>> adjacencyList;
+
+
+    public Graph()
+    {
+        adjacencyList = new Dictionary<T, List<T>>();
+    }
+
+    public void AddNode(T node)
+    {
+        if (!adjacencyList.ContainsKey(node))
+            adjacencyList.Add(node, new List<T>());
+    }
+
+    public void AddEdge(T fromNode, T toNode)
+    {
+        if (adjacencyList.ContainsKey(fromNode) && adjacencyList.ContainsKey(toNode))
+        {
+            if (!adjacencyList[fromNode].Contains(toNode))
+            {
+                adjacencyList[fromNode].Add(toNode);
+                adjacencyList[toNode].Add(fromNode);
+            }
+            else Debug.Log("Nodes already connected");
+        }
+        else Debug.Log("Node does not exist");
+
+    }
+
+    public void PrintGraph()
+    {
+        foreach (T node in adjacencyList.Keys)
+        {
+            Debug.Log("Node: " + node + "\n Connections:\n");
+            foreach (T connection in adjacencyList[node])
+            {
+                Debug.Log(connection);
+            }
+        }
+    }
+}
+
 
 public class DungeonGenerator : MonoBehaviour
 {
@@ -77,13 +123,17 @@ public class DungeonGenerator : MonoBehaviour
     private List<Door> doors = new List<Door>();
     public bool randomDoorSizes;
 
+    private Graph<RectInt> dungeonGraph;
+    private bool graphComplete;
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
         startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
         rooms.Add(startRoom);
-
+        dungeonGraph = new();
+        graphComplete = false;
         StopAllCoroutines();
         StartCoroutine(GenerateDungeon());
     }
@@ -172,6 +222,8 @@ public class DungeonGenerator : MonoBehaviour
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
         startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
         rooms.Add(startRoom);
+        dungeonGraph = new();
+        graphComplete = false;
         StartCoroutine(GenerateDungeon());
     }
 
@@ -313,10 +365,29 @@ public class DungeonGenerator : MonoBehaviour
 
     }
 
+    public void GenerateGraph()
+    {
+        foreach (var door in doors)
+        {
+            dungeonGraph.AddNode(door.doorRect);
+        }
+        foreach (var room in doneRooms)
+        {
+            dungeonGraph.AddNode(room.roomRect);
+            foreach (var connection in room.doors)
+            {
+                dungeonGraph.AddEdge(room.roomRect,connection.doorRect);
+            }
+        }
+
+    }
+
     // Update is called once per frame
     void Update()
     {
         DrawRooms();
+        if (graphComplete)
+        DrawGraph();
     }
 
     IEnumerator GenerateDungeon()
@@ -348,6 +419,9 @@ public class DungeonGenerator : MonoBehaviour
         }
 
         Debug.Log("Creating Doors Done");
+
+        GenerateGraph();
+        graphComplete = true;
     }
 
     public void DrawRooms()
@@ -367,5 +441,15 @@ public class DungeonGenerator : MonoBehaviour
         if (currentRoom != null)
         AlgorithmsUtils.DebugRectInt(currentRoom.roomRect, color: Color.red);
         AlgorithmsUtils.DebugRectInt(startRoomWalls, color: Color.blue);
+    }
+    public void DrawGraph()
+    {
+        foreach (RectInt node in dungeonGraph.adjacencyList.Keys)
+        {
+            foreach (RectInt connection in dungeonGraph.adjacencyList[node])
+            {
+                Debug.DrawLine(new Vector3(node.center.x,0,node.center.y), new Vector3(connection.center.x, 0, connection.center.y), color: Color.magenta);
+            }
+        }
     }
 }
