@@ -110,6 +110,8 @@ public class DungeonGenerator : MonoBehaviour
     #endregion
 
     #region Variables
+    private enum GenerationMode {Instant, Automatic, Manual};
+    [SerializeField] private GenerationMode generationMode;
 
     public Vector2Int StartingRoomSize;
     public Room startRoom;
@@ -128,7 +130,7 @@ public class DungeonGenerator : MonoBehaviour
     public bool randomDoorSizes;
 
     private Graph<RectInt> dungeonGraph;
-    private bool graphComplete;
+    
     #endregion
 
     #region Start and Restart
@@ -139,7 +141,6 @@ public class DungeonGenerator : MonoBehaviour
         startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
         rooms.Add(startRoom);
         dungeonGraph = new();
-        graphComplete = false;
         StopAllCoroutines();
         StartCoroutine(GenerateDungeon());
     }
@@ -156,7 +157,6 @@ public class DungeonGenerator : MonoBehaviour
         startRoomWalls = new RectInt(-1, -1, StartingRoomSize.x + 2, StartingRoomSize.y + 2);
         rooms.Add(startRoom);
         dungeonGraph = new();
-        graphComplete = false;
         StartCoroutine(GenerateDungeon());
     }
     #endregion
@@ -390,9 +390,11 @@ public class DungeonGenerator : MonoBehaviour
             foreach (var connection in room.doors)
             {
                 dungeonGraph.AddEdge(room.roomRect,connection.doorRect);
-                yield return new WaitForSeconds(0.02f);
+                if (generationMode != GenerationMode.Instant)
+                    yield return new WaitForSeconds(0.02f);
             }
-            yield return new WaitForSeconds(0.04f);
+            if (generationMode != GenerationMode.Instant)
+                yield return new WaitForSeconds(0.04f);
         }
         currentRoom = null;
     }
@@ -409,10 +411,13 @@ public class DungeonGenerator : MonoBehaviour
     
     IEnumerator GenerateDungeon()
     {
-        yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
+        if (generationMode == GenerationMode.Manual)
+            yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
+
         while (rooms.Count > 0 && doneRooms.Count + rooms.Count < maximumRooms)
         {
             SplitRoom();
+            if (generationMode != GenerationMode.Instant)
             yield return new WaitForSeconds(0.1f);
         }
         if (rooms.Count > 0)
@@ -426,18 +431,21 @@ public class DungeonGenerator : MonoBehaviour
 
         Debug.Log("Room Splitting Done");
 
-        yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
+        if (generationMode == GenerationMode.Manual)
+            yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
 
         foreach (Room roomA in doneRooms)
         {
             currentRoom = roomA;
             CreateDoors(roomA);
-            yield return new WaitForSeconds(0.1f);
+            if (generationMode != GenerationMode.Instant)
+                yield return new WaitForSeconds(0.1f);
         }
         currentRoom = null;
         Debug.Log("Creating Doors Done");
 
-        yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
+        if (generationMode == GenerationMode.Manual)
+            yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
         StartCoroutine(GenerateGraph());
     }
 
