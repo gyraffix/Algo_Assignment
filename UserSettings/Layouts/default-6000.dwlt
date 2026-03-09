@@ -1190,9 +1190,9 @@ MonoBehaviour:
   m_AudioPlay: 0
   m_DebugDrawModesUseInteractiveLightBakingData: 0
   m_Position:
-    m_Target: {x: 214.05522, y: 1380.6453, z: -246.9908}
+    m_Target: {x: -8.299106, y: 26.857754, z: 6.0771885}
     speed: 2
-    m_Value: {x: 21.327936, y: 52.06254, z: -36.952408}
+    m_Value: {x: -8.299106, y: 26.857754, z: 6.0771885}
   m_RenderMode: 0
   m_CameraMode:
     drawMode: 0
@@ -1238,13 +1238,13 @@ MonoBehaviour:
     m_GridAxis: 1
     m_gridOpacity: 0.5
   m_Rotation:
-    m_Target: {x: -0.6210725, y: 0.071481586, z: -0.057074375, w: -0.77849025}
+    m_Target: {x: -0.25602373, y: -0.7098029, z: 0.31552315, w: -0.57553643}
     speed: 2
-    m_Value: {x: -0.17676312, y: 0.058595113, z: -0.0106599815, w: -0.98258615}
+    m_Value: {x: 0.25602373, y: 0.7098029, z: -0.31552318, w: 0.5755365}
   m_Size:
-    m_Target: 7.6275077
+    m_Target: 8.329429
     speed: 2
-    m_Value: 0.30566812
+    m_Value: 7.6275077
   m_Ortho:
     m_Target: 0
     speed: 2
