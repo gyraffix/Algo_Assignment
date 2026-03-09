@@ -185,7 +185,11 @@ public class DungeonGenerator : MonoBehaviour
     private bool searchDone;
     private enum SearchMode {BFS, DFS}
     [SerializeField] private SearchMode searchMode;
-    
+
+    private bool removingDone;
+    private int roomsRemoved;
+    [UnityEngine.Range(0, 100)] public int percentageOfRoomsToRemove;
+
     #endregion
 
     #region Start and Restart
@@ -198,6 +202,8 @@ public class DungeonGenerator : MonoBehaviour
         dungeonGraph = new();
         graphDone = false;
         searchDone = false;
+        removingDone = false;
+        roomsRemoved = 0;
         StopAllCoroutines();
         StartCoroutine(GenerateDungeon());
     }
@@ -215,6 +221,8 @@ public class DungeonGenerator : MonoBehaviour
         currentRoom = null;
         currentEdge = new RectInt[2];
         searchDone = false;
+        removingDone = false;
+        roomsRemoved = 0;
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
         rooms.Add(startRoom);
         dungeonGraph = new();
@@ -467,6 +475,7 @@ public class DungeonGenerator : MonoBehaviour
     // Breadth-First Search (BFS)
     public IEnumerator BFS(Graph<RectInt> g, RectInt startNode)
     {
+        searchDone = false;
         connectionList.Clear();
         Queue<RectInt> toDo = new Queue<RectInt>();
         HashSet<RectInt> done = new();
@@ -477,7 +486,6 @@ public class DungeonGenerator : MonoBehaviour
             RectInt currentNode = toDo.Dequeue();
             //Debug.Log(currentNode);
             currentEdge[0] = currentNode;
-
             foreach (RectInt neighbour in g.GetNeighbors(currentNode))
             {
                 currentEdge[1] = neighbour;
@@ -485,20 +493,20 @@ public class DungeonGenerator : MonoBehaviour
                 {
                     toDo.Enqueue(neighbour);
                 }
-                if (generationMode != GenerationMode.Instant)
-                {
-                    yield return new WaitForSeconds(0.2f);
-                }
+                
             }
             done.Add(currentNode);
         }
         searchDone = true;
         connectionList = done;
+        if (false) 
+        yield return new WaitForSeconds(0);
     }
 
     // Depth-First Search (DFS)
     public IEnumerator DFS(Graph<RectInt> g, RectInt startNode)
     {
+        searchDone = false;
         connectionList.Clear();
         Stack<RectInt> toDo = new Stack<RectInt>();
         HashSet<RectInt> done = new();
@@ -508,25 +516,23 @@ public class DungeonGenerator : MonoBehaviour
         {
             RectInt currentNode = toDo.Pop();
             currentEdge[0] = currentNode;
-            //Debug.Log(currentNode);
+            
             foreach (RectInt neighbour in g.GetNeighbors(currentNode))
             {
                 currentEdge[1] = neighbour;
                 if (!done.Contains(neighbour))
                 {
                     toDo.Push(neighbour);
-                }
-                if (generationMode != GenerationMode.Instant)
-                {
-
-                    yield return new WaitForSeconds(0.2f);
-                }
-                    
+                }      
             }
             done.Add(currentNode);
         }
         searchDone = true;
         connectionList = done;
+        if (false)
+        {
+            yield return new WaitForSeconds(0);
+        }
     }
     #endregion
 
@@ -626,8 +632,25 @@ public class DungeonGenerator : MonoBehaviour
         }
         else
         {
+            removingDone = true;
             Debug.Log("Cant Remove Smallest Room");
         }
+    }
+
+    private IEnumerator RemoveSmallestRooms()
+    {
+        int startingRoomAmount = doneRooms.Count;
+
+        while (!removingDone && startingRoomAmount/(100/percentageOfRoomsToRemove) > roomsRemoved)
+        {
+            RemoveSmallestRoom();
+            roomsRemoved++;
+            if (generationMode != GenerationMode.Instant)
+            {
+                yield return new WaitForSeconds(0.3f);
+            }
+        }
+        removingDone = true;
     }
 
     [Button(enabledMode: EButtonEnableMode.Playmode)]
@@ -711,6 +734,19 @@ public class DungeonGenerator : MonoBehaviour
 
         Debug.Log("Number of rooms and doors connected to the Starting Room: " + connectionList.Count + 
             "\n\nNumber of rooms and doors:\nRooms: " + doneRooms.Count + "\nDoors: " + doors.Count + "\nTotal: " + (doneRooms.Count + doors.Count));
+
+        if (generationMode == GenerationMode.Manual)
+            yield return new WaitUntil(() => Input.GetKeyDown(KeyCode.Space));
+        if (percentageOfRoomsToRemove > 0)
+        {
+            StartCoroutine(RemoveSmallestRooms());
+
+            while (!removingDone)
+            {
+                yield return new WaitForSeconds(0.1f);
+            }
+        }
+        AddWalls();
 
     }
 
