@@ -172,6 +172,8 @@ public class DungeonGenerator : MonoBehaviour
     public int minimumRoomSize;
     public int maximumRooms;
 
+    [UnityEngine.Range(0, 1000000000)] public int seed;
+
     private List<Door> doors = new List<Door>();
     public bool randomDoorSizes;
 
@@ -191,7 +193,7 @@ public class DungeonGenerator : MonoBehaviour
     void Start()
     {
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
-
+        UnityEngine.Random.InitState(seed);
         rooms.Add(startRoom);
         dungeonGraph = new();
         graphDone = false;
@@ -204,9 +206,11 @@ public class DungeonGenerator : MonoBehaviour
     public void RemakeDungeon()
     {
         StopAllCoroutines();
+        UnityEngine.Random.InitState(seed);
         doors.Clear();
         doneRooms.Clear();
         rooms.Clear();
+        walls.Clear();
         graphDone = false;
         currentRoom = null;
         currentEdge = new RectInt[2];
@@ -635,6 +639,7 @@ public class DungeonGenerator : MonoBehaviour
             walls.Add(new RectInt(room.roomRect.x + 1, room.roomRect.y + 1, room.roomRect.width - 2, room.roomRect.height - 2));
         }
         currentRoom = null;
+        currentEdge = new RectInt[2];
     }
 
     #endregion
