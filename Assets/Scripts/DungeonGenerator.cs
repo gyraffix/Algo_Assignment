@@ -9,6 +9,9 @@ using TMPro;
 using NUnit.Framework.Interfaces;
 using UnityEditor.Experimental.GraphView;
 using UnityEditor.MemoryProfiler;
+using UnityEditor.UIElements;
+using Unity.AI.Navigation;
+using UnityEngine.Events;
 
 public class Graph<T>
 {
@@ -159,8 +162,8 @@ public class DungeonGenerator : MonoBehaviour
     private enum GenerationMode {Instant, Automatic, Manual};
     [SerializeField] private GenerationMode generationMode;
 
-    public Vector2Int StartingRoomSize;
-    public Room startRoom;
+    [SerializeField] private Vector2Int StartingRoomSize;
+    [SerializeField] private Room startRoom;
 
     private Room currentRoom;
     public List<Room> rooms = new List<Room>();
@@ -190,12 +193,31 @@ public class DungeonGenerator : MonoBehaviour
     private int roomsRemoved;
     [UnityEngine.Range(0, 100)] public int percentageOfRoomsToRemove;
 
+    [SerializeField] private GameObject wallPrefab;
+    [SerializeField] private GameObject floorPrefab;
+
+
+    private HashSet<Vector2Int> occupiedWalls;
+
+    private GameObject wallParent;
+    private GameObject floorParent;
+
+    private Ray LastClick;
+    private Vector3 LastPoint;
+    private LayerMask layerMask;
+
+    [SerializeField] private NavMeshSurface navSurface;
+
+    public UnityEvent<Vector3> OnClick;
+    public UnityEvent<Vector3> SetPlayerStartPosition;
     #endregion
 
     #region Start and Restart
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        layerMask = LayerMask.GetMask("Floor");
+        occupiedWalls = new();
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
         UnityEngine.Random.InitState(seed);
         rooms.Add(startRoom);
@@ -203,6 +225,8 @@ public class DungeonGenerator : MonoBehaviour
         graphDone = false;
         searchDone = false;
         removingDone = false;
+        wallParent = new GameObject("Walls");
+        floorParent = new GameObject("Floors");
         roomsRemoved = 0;
         StopAllCoroutines();
         StartCoroutine(GenerateDungeon());
@@ -212,6 +236,8 @@ public class DungeonGenerator : MonoBehaviour
     public void RemakeDungeon()
     {
         StopAllCoroutines();
+        Destroy(wallParent);
+        Destroy(floorParent);
         UnityEngine.Random.InitState(seed);
         doors.Clear();
         doneRooms.Clear();
@@ -226,6 +252,9 @@ public class DungeonGenerator : MonoBehaviour
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
         rooms.Add(startRoom);
         dungeonGraph = new();
+        occupiedWalls.Clear();
+        wallParent = new GameObject("Walls");
+        floorParent = new GameObject("Floors");
         StartCoroutine(GenerateDungeon());
     }
     #endregion
@@ -672,6 +701,13 @@ public class DungeonGenerator : MonoBehaviour
     {
         DrawRooms();
         DrawGraph();
+        CheckPlayerInput();
+
+        if (!LastClick.Equals(null))
+        {
+            Debug.DrawRay(LastClick.origin,LastClick.direction * 1000);
+            DebugExtension.DebugWireSphere(LastPoint);
+        }
     }
     
     IEnumerator GenerateDungeon()
@@ -746,9 +782,145 @@ public class DungeonGenerator : MonoBehaviour
                 yield return new WaitForSeconds(0.1f);
             }
         }
+
+
+
         AddWalls();
+        if (!randomDoorSizes)
+        {
+            foreach (Door door in doors)
+            {
+                occupiedWalls.Add(new Vector2Int(door.posX, door.posY));
+                Instantiate(floorPrefab, new Vector3(door.posX + .5f, 0, door.posY + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+            }
+        }
+
+        else
+        {
+            foreach (Door door in doors)
+            {
+                Instantiate(floorPrefab, new Vector3(door.posX + .5f, 0, door.posY + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+
+                occupiedWalls.Add(new Vector2Int(door.posX, door.posY));
+                
+                if (door.doorRect.width > door.doorRect.height)
+                {
+                    for (int i = 1; i < door.doorRect.width; i++)
+                    {
+                        occupiedWalls.Add(new Vector2Int(door.posX+i, door.posY));
+                        Instantiate(floorPrefab, new Vector3(door.posX + .5f + i, 0, door.posY + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+                    }
+                }
+                else if (door.doorRect.height > door.doorRect.width)
+                {
+                    for (int i = 1; i < door.doorRect.height; i++)
+                    {
+                        occupiedWalls.Add(new Vector2Int(door.posX, door.posY+i));
+                        Instantiate(floorPrefab, new Vector3(door.posX + .5f, 0, door.posY + .5f+i), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+                    }
+                }
+            }
+        }
+
+        foreach (Room room in doneRooms)
+        {
+            SpawnWallsForRoom(room);
+            SpawnFloorForRoom(room);
+            if (generationMode != GenerationMode.Instant)
+            {
+                yield return new WaitForSeconds(0.1f);
+            }
+        }
+
+        SetPlayerStart();
+
+        BakeNavMesh();
 
     }
+
+    #region Spawning Prefabs
+
+    private void SpawnWall(Vector2Int position, Vector3 offset)
+    {
+        if (!occupiedWalls.Contains(position))
+        {
+            occupiedWalls.Add(position);
+
+            Instantiate(wallPrefab, new Vector3(position.x+offset.x,offset.y,position.y+offset.z), Quaternion.identity).transform.SetParent(wallParent.transform);
+        }
+    }
+
+    private void SpawnWallsForRoom(Room room)
+    {
+        for (int x = room.posX; x < room.posX+room.width; x++) 
+        {
+            //Bottom Walls
+            SpawnWall(new Vector2Int(x, room.posY), new Vector3(0.5f, 0.5f, 0.5f));
+
+
+            //Top Walls
+            SpawnWall(new Vector2Int(x, room.posY+room.height-1), new Vector3(0.5f, 0.5f, 0.5f));          
+        }
+
+        for (int y = room.posY; y < room.posY + room.height; y++)
+        {
+            //Left Walls
+            SpawnWall(new Vector2Int(room.posX, y), new Vector3(0.5f, 0.5f, 0.5f));
+    
+            //Right Walls
+            SpawnWall(new Vector2Int(room.posX + room.width - 1, y), new Vector3(0.5f, 0.5f, 0.5f));
+        }
+    }
+
+    private void SpawnFloorForRoom(Room room)
+    {
+        for (int x = room.posX+1; x < room.posX+room.width-1;x++)
+        {
+            for (int y = room.posY + 1; y < room.posY+room.height - 1; y++)
+            {
+                Instantiate(floorPrefab, new Vector3(x + .5f, 0, y + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+            }
+        }
+    }
+
+    #endregion
+
+    #region Player Movement
+
+    [Button(enabledMode: EButtonEnableMode.Playmode)]
+    private void SetPlayerStart()
+    {
+        SetPlayerStartPosition.Invoke(new Vector3(doneRooms[0].posX + 1.5f, 0.5f, doneRooms[0].posY + 1.5f));
+    }
+
+    private void CheckPlayerInput()
+    {
+        if (Input.GetMouseButtonDown(0))
+        {
+            Ray cameraRay = Camera.main.ScreenPointToRay(Input.mousePosition);
+            if (Physics.Raycast(cameraRay, out RaycastHit hitInfo, Mathf.Infinity,layerMask))
+            {
+                Vector3 clickPosition = hitInfo.point;
+                LastClick = cameraRay;
+                LastPoint = clickPosition;
+                OnClick.Invoke(clickPosition);
+            }
+        }
+
+    }
+
+    [Button(enabledMode: EButtonEnableMode.Playmode)]
+    private void BakeNavMesh()
+    {
+        navSurface.BuildNavMesh();
+        Debug.Log("Baking NavMesh");
+    }
+
+    
+
+
+    #endregion
+
 
     #region Drawing
     public void DrawRooms()
