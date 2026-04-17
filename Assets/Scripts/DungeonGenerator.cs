@@ -12,6 +12,7 @@ using UnityEditor.MemoryProfiler;
 using UnityEditor.UIElements;
 using Unity.AI.Navigation;
 using UnityEngine.Events;
+using System.Runtime.CompilerServices;
 
 public class Graph<T>
 {
@@ -103,38 +104,42 @@ public class DungeonGenerator : MonoBehaviour
     #region Room and Door Definitions
     public class Room
     {
-        public int width;
-        public int height;
-        public int posX;
-        public int posY;
-        public int area;
-        public RectInt roomRect;
-        public List<Door> doors;
-        public List<Room> connectedRooms;
+        public int width { get; }
+        public int height { get; }
+        public int posX { get; }
+        public int posY { get; }
+        public int area { get; }
+
+        public RectInt roomRect { get; }
+
+        public List<Door> doors { get; }
+        public List<Room> connectedRooms { get; }
+
+
 
         public Room(int pWidth, int pHeight, int pPosX, int pPosY)
         {
             width = pWidth;
             height = pHeight;
 
-            posX = pPosX; 
+            posX = pPosX;
             posY = pPosY;
 
             area = pHeight * pWidth;
 
             roomRect = new RectInt(pPosX, pPosY, pWidth, pHeight);
-            doors = new List<Door>();     
+            doors = new List<Door>();
             connectedRooms = new List<Room>();
         }
     }
 
     public class Door
     {
-        public int posX;
-        public int posY;
-        public Room roomA;
-        public Room roomB;
-        public RectInt doorRect;
+        public int posX { get; }
+        public int posY { get; }
+        public Room roomA { get; }
+        public Room roomB { get; }
+        public RectInt doorRect { get; }
 
         public Door(int posX, int posY, Room roomA, Room roomB)
         {
@@ -143,7 +148,7 @@ public class DungeonGenerator : MonoBehaviour
             this.roomA = roomA;
             this.roomB = roomB;
 
-            doorRect = new RectInt(posX,posY,1,1);
+            doorRect = new RectInt(posX, posY, 1, 1);
         }
 
         public Door(int posX, int posY, int width, int height, Room roomA, Room roomB)
@@ -159,26 +164,32 @@ public class DungeonGenerator : MonoBehaviour
     #endregion
 
     #region Variables
-    private enum GenerationMode {Instant, Automatic, Manual};
-    [SerializeField] private GenerationMode generationMode;
+    private enum GenerationMode { Instant, Automatic, Manual };
+    [SerializeField]
+    private GenerationMode generationMode;
 
-    [SerializeField] private Vector2Int StartingRoomSize;
-    [SerializeField] private Room startRoom;
+    [SerializeField]
+    private Vector2Int StartingRoomSize;
+    private Room startRoom;
 
     private Room currentRoom;
-    public List<Room> rooms = new List<Room>();
-    public List<Room> doneRooms = new List<Room>();
+    private List<Room> rooms = new();
+    private List<Room> doneRooms = new();
     private List<RectInt> walls = new();
 
     private bool splitHorizontally;
 
-    public int minimumRoomSize;
-    public int maximumRooms;
+    [SerializeField]
+    private int minimumRoomSize;
+    [SerializeField]
+    private int maximumRooms;
 
-    [UnityEngine.Range(0, 1000000000)] public int seed;
+    [SerializeField]
+    [UnityEngine.Range(0, 1000000000)] private int seed;
 
     private List<Door> doors = new List<Door>();
-    public bool randomDoorSizes;
+    [SerializeField]
+    private bool randomDoorSizes;
 
     private Graph<RectInt> dungeonGraph;
     private RectInt[] currentEdge = new RectInt[2];
@@ -187,29 +198,43 @@ public class DungeonGenerator : MonoBehaviour
     private HashSet<RectInt> connectionList = new();
     private bool searchDone;
     private enum SearchMode {BFS, DFS}
-    [SerializeField] private SearchMode searchMode;
+    [SerializeField] 
+    private SearchMode searchMode;
 
     private bool removingDone;
     private int roomsRemoved;
-    [UnityEngine.Range(0, 100)] public int percentageOfRoomsToRemove;
+    [SerializeField][UnityEngine.Range(0, 100)] 
+    private int percentageOfRoomsToRemove;
 
-    [SerializeField] private GameObject wallPrefab;
-    [SerializeField] private GameObject floorPrefab;
+    [SerializeField] 
+    private GameObject wallPrefab;
+    [SerializeField] 
+    private GameObject floorPrefab;
 
 
     private HashSet<Vector2Int> occupiedWalls;
+    private HashSet<Vector2Int> occupiedDoors;
 
     private GameObject wallParent;
     private GameObject floorParent;
+
+    private Dictionary<Vector2Int, List<Vector2Int>> floorDictionary;
 
     private Ray LastClick;
     private Vector3 LastPoint;
     private LayerMask layerMask;
 
-    [SerializeField] private NavMeshSurface navSurface;
+    [SerializeField] 
+    private NavMeshSurface navSurface;
 
-    public UnityEvent<Vector3> OnClick;
-    public UnityEvent<Vector3> SetPlayerStartPosition;
+    private enum PathFindingMode {NavMesh, BFS}
+
+    [SerializeField] private PathFindingMode pathFindingMode;
+
+    [SerializeField]
+    private UnityEvent<Vector3> OnClick;
+    [SerializeField]
+    private UnityEvent<Vector3> SetPlayerStartPosition;
     #endregion
 
     #region Start and Restart
@@ -218,6 +243,7 @@ public class DungeonGenerator : MonoBehaviour
     {
         layerMask = LayerMask.GetMask("Floor");
         occupiedWalls = new();
+        floorDictionary = new();
         startRoom = new Room(StartingRoomSize.x, StartingRoomSize.y, 0, 0);
         UnityEngine.Random.InitState(seed);
         rooms.Add(startRoom);
@@ -253,6 +279,7 @@ public class DungeonGenerator : MonoBehaviour
         rooms.Add(startRoom);
         dungeonGraph = new();
         occupiedWalls.Clear();
+        floorDictionary.Clear();
         wallParent = new GameObject("Walls");
         floorParent = new GameObject("Floors");
         StartCoroutine(GenerateDungeon());
@@ -528,8 +555,8 @@ public class DungeonGenerator : MonoBehaviour
         }
         searchDone = true;
         connectionList = done;
-        if (false) 
-        yield return new WaitForSeconds(0);
+        if (generationMode != GenerationMode.Instant) 
+        yield return new WaitForSeconds(0.001f);
     }
 
     // Depth-First Search (DFS)
@@ -786,12 +813,15 @@ public class DungeonGenerator : MonoBehaviour
 
 
         AddWalls();
+
+        occupiedDoors = new();
+
         if (!randomDoorSizes)
         {
             foreach (Door door in doors)
             {
-                occupiedWalls.Add(new Vector2Int(door.posX, door.posY));
-                Instantiate(floorPrefab, new Vector3(door.posX + .5f, 0, door.posY + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+                occupiedDoors.Add(new Vector2Int(door.posX, door.posY));
+                
             }
         }
 
@@ -799,24 +829,24 @@ public class DungeonGenerator : MonoBehaviour
         {
             foreach (Door door in doors)
             {
-                Instantiate(floorPrefab, new Vector3(door.posX + .5f, 0, door.posY + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+                
 
-                occupiedWalls.Add(new Vector2Int(door.posX, door.posY));
+                occupiedDoors.Add(new Vector2Int(door.posX, door.posY));
                 
                 if (door.doorRect.width > door.doorRect.height)
                 {
                     for (int i = 1; i < door.doorRect.width; i++)
                     {
-                        occupiedWalls.Add(new Vector2Int(door.posX+i, door.posY));
-                        Instantiate(floorPrefab, new Vector3(door.posX + .5f + i, 0, door.posY + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+                        occupiedDoors.Add(new Vector2Int(door.posX+i, door.posY));
+                        
                     }
                 }
                 else if (door.doorRect.height > door.doorRect.width)
                 {
                     for (int i = 1; i < door.doorRect.height; i++)
                     {
-                        occupiedWalls.Add(new Vector2Int(door.posX, door.posY+i));
-                        Instantiate(floorPrefab, new Vector3(door.posX + .5f, 0, door.posY + .5f+i), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+                        occupiedDoors.Add(new Vector2Int(door.posX, door.posY+i));
+                        
                     }
                 }
             }
@@ -825,12 +855,12 @@ public class DungeonGenerator : MonoBehaviour
         foreach (Room room in doneRooms)
         {
             SpawnWallsForRoom(room);
-            SpawnFloorForRoom(room);
             if (generationMode != GenerationMode.Instant)
             {
                 yield return new WaitForSeconds(0.1f);
             }
         }
+        FloodFillFloors();
 
         SetPlayerStart();
 
@@ -842,7 +872,7 @@ public class DungeonGenerator : MonoBehaviour
 
     private void SpawnWall(Vector2Int position, Vector3 offset)
     {
-        if (!occupiedWalls.Contains(position))
+        if (!occupiedWalls.Contains(position) && !occupiedDoors.Contains(position))
         {
             occupiedWalls.Add(position);
 
@@ -872,6 +902,7 @@ public class DungeonGenerator : MonoBehaviour
         }
     }
 
+    /*
     private void SpawnFloorForRoom(Room room)
     {
         for (int x = room.posX+1; x < room.posX+room.width-1;x++)
@@ -879,6 +910,70 @@ public class DungeonGenerator : MonoBehaviour
             for (int y = room.posY + 1; y < room.posY+room.height - 1; y++)
             {
                 Instantiate(floorPrefab, new Vector3(x + .5f, 0, y + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+            }
+        }
+    }
+    */
+
+    private void FloodFillFloors()
+    {      
+        // List of floors to be done;
+        Queue<Vector2Int> floorsQueue = new();
+
+        //Get Starting floor
+        floorsQueue.Enqueue(new Vector2Int(doneRooms[1].posX + 1, doneRooms[1].posY + 1));
+
+        Vector2Int currentFloor;
+
+        // Only run if the queue is not empty
+        while (floorsQueue.TryDequeue(out currentFloor))
+        {
+            
+            // Create floor
+            Instantiate(floorPrefab, new Vector3(currentFloor.x + .5f, 0, currentFloor.y + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
+
+            // Get possible neighbours (4 max)
+            List<Vector2Int> neighbours = new();
+
+            // Currently checked neighbour
+            Vector2Int checking = new Vector2Int(currentFloor.x + 1, currentFloor.y);
+            CheckNeighbourFloor( floorsQueue, neighbours, checking);
+
+            checking = new Vector2Int(currentFloor.x - 1, currentFloor.y);
+            CheckNeighbourFloor( floorsQueue, neighbours, checking);
+
+            checking = new Vector2Int(currentFloor.x, currentFloor.y + 1);
+            CheckNeighbourFloor(floorsQueue, neighbours, checking);
+
+            checking = new Vector2Int(currentFloor.x, currentFloor.y - 1);
+            CheckNeighbourFloor(floorsQueue, neighbours, checking);
+
+            checking = new Vector2Int(currentFloor.x + 1, currentFloor.y+1);
+            CheckNeighbourFloor(floorsQueue, neighbours, checking);
+
+            checking = new Vector2Int(currentFloor.x - 1, currentFloor.y+1);
+            CheckNeighbourFloor(floorsQueue, neighbours, checking);
+
+            checking = new Vector2Int(currentFloor.x+1, currentFloor.y - 1);
+            CheckNeighbourFloor(floorsQueue, neighbours, checking);
+
+            checking = new Vector2Int(currentFloor.x-1, currentFloor.y - 1);
+            CheckNeighbourFloor(floorsQueue, neighbours, checking);
+
+            // Add floor to floorDictionary
+            floorDictionary.Add(currentFloor, neighbours);
+        }
+        
+    }
+
+    private void CheckNeighbourFloor(Queue<Vector2Int> toDo, List<Vector2Int> neighbourList, Vector2Int toCheck)
+    {
+        if (!occupiedWalls.Contains(toCheck))
+        {
+            neighbourList.Add(toCheck);
+            if (!toDo.Contains(toCheck) && !floorDictionary.ContainsKey(toCheck))
+            { 
+                toDo.Enqueue(toCheck);
             }
         }
     }
@@ -903,10 +998,67 @@ public class DungeonGenerator : MonoBehaviour
                 Vector3 clickPosition = hitInfo.point;
                 LastClick = cameraRay;
                 LastPoint = clickPosition;
+
+                if (pathFindingMode == PathFindingMode.NavMesh)
                 OnClick.Invoke(clickPosition);
+
+                if (pathFindingMode == PathFindingMode.BFS)
+                BFSPathFinding(clickPosition);
             }
         }
 
+    }
+
+    private void BFSPathFinding(Vector3 moveTo)
+    {
+        //Get Floor to move to
+        Vector2Int destination = new Vector2Int((int)MathF.Floor(moveTo.x), (int)MathF.Floor(moveTo.z));
+
+        //Get Start Point
+        Vector2Int start = new Vector2Int((int)MathF.Floor(PlayerController.instance.gameObject.transform.position.x), (int)MathF.Floor(PlayerController.instance.gameObject.transform.position.z));
+
+
+        //Path Finding
+        Dictionary<Vector2Int, Vector2Int> pathData = new();
+        Queue<Vector2Int> queue = new();
+
+        //Add start node to queue
+        queue.Enqueue(start);
+
+        pathData.Add(start, start);
+
+        Vector2Int currentFloor; 
+        while (queue.TryDequeue(out currentFloor)) 
+        {
+            foreach (Vector2Int neighbour in floorDictionary[currentFloor])
+            {
+                if (!pathData.ContainsKey(neighbour))
+                {
+                    pathData.Add(neighbour, currentFloor);
+                    queue.Enqueue(neighbour);
+                }
+            }
+        }
+
+        
+
+        PlayerController.instance.MoveOnPath(ReconstructPath(start, destination, pathData));
+
+    }
+
+
+    private List<Vector2Int> ReconstructPath(Vector2Int start, Vector2Int end, Dictionary<Vector2Int,Vector2Int> data)
+    {
+        List<Vector2Int> path = new();
+        Vector2Int next = end;
+        
+        while (next != start)
+        {
+            path.Add(next);
+            next = data[next];
+        }
+        path.Reverse();
+        return path;
     }
 
     [Button(enabledMode: EButtonEnableMode.Playmode)]

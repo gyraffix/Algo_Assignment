@@ -244,19 +244,35 @@ MonoBehaviour:
   StartingRoomSize: {x: 100, y: 50}
   minimumRoomSize: 9
   maximumRooms: 23
-  seed: 493188160
+  seed: 471389760
   randomDoorSizes: 1
   searchMode: 0
-  percentageOfRoomsToRemove: 0
+  percentageOfRoomsToRemove: 37
   wallPrefab: {fileID: 7284586430203391744, guid: 864eb5d1a1680a6488142942f31ebc10, type: 3}
   floorPrefab: {fileID: 432227308796639720, guid: 2543b470bb0e4e54ba6e34d3d40ed228, type: 3}
   navSurface: {fileID: 1967662567}
+  pathFindingMode: 1
   OnClick:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1396540859}
         m_TargetAssemblyTypeName: PlayerController, Assembly-CSharp
         m_MethodName: MoveToPosition
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  SetPlayerStartPosition:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 1396540859}
+        m_TargetAssemblyTypeName: PlayerController, Assembly-CSharp
+        m_MethodName: SetPosition
         m_Mode: 0
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
