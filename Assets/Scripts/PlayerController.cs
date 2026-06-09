@@ -32,7 +32,7 @@ public class PlayerController : MonoBehaviour
         foreach (var dest in path)
         {
             agent.destination = new Vector3(dest.x + 0.5f, 0, dest.y +0.5f);
-            yield return new WaitForSeconds(1);
+            yield return new WaitForSeconds(.5f);
             
         }
     }

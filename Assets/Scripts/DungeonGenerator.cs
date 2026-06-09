@@ -585,7 +585,7 @@ public class DungeonGenerator : MonoBehaviour
         }
         searchDone = true;
         connectionList = done;
-        if (false)
+        if (generationMode != GenerationMode.Instant)
         {
             yield return new WaitForSeconds(0);
         }
@@ -876,7 +876,7 @@ public class DungeonGenerator : MonoBehaviour
         {
             occupiedWalls.Add(position);
 
-            Instantiate(wallPrefab, new Vector3(position.x+offset.x,offset.y,position.y+offset.z), Quaternion.identity).transform.SetParent(wallParent.transform);
+            Instantiate(wallPrefab, new Vector3(position.x+offset.x,offset.y,position.y+offset.z), Quaternion.identity, wallParent.transform);
         }
     }
 
@@ -928,11 +928,11 @@ public class DungeonGenerator : MonoBehaviour
         // Only run if the queue is not empty
         while (floorsQueue.TryDequeue(out currentFloor))
         {
-            
-            // Create floor
-            Instantiate(floorPrefab, new Vector3(currentFloor.x + .5f, 0, currentFloor.y + .5f), floorPrefab.transform.rotation).transform.SetParent(floorParent.transform);
 
-            // Get possible neighbours (4 max)
+            // Create floor
+            Instantiate(floorPrefab, new Vector3(currentFloor.x + .5f, 0, currentFloor.y + .5f), floorPrefab.transform.rotation, floorParent.transform);
+
+            // Get possible neighbours (8 max)
             List<Vector2Int> neighbours = new();
 
             // Currently checked neighbour
